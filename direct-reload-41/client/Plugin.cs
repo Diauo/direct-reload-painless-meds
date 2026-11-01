@@ -92,6 +92,9 @@ public class Plugin : BaseUnityPlugin
     // ── Debug ─────────────────────────────────────────────
     public static ConfigEntry<bool> DebugLog = null!;
 
+    /// <summary>「枪拿不出来 / 动画结束枪消失」诊断探针（只读日志）。</summary>
+    public static ConfigEntry<bool> HandsDiagLog = null!;
+
     // ── Wheels runtime ────────────────────────────────────
     private AmmoWheelOverlay? _wheelOverlay;
     private GameWorld? _lastWorld;
@@ -244,6 +247,18 @@ public class Plugin : BaseUnityPlugin
             "\n" +
             "Enable verbose logging for troubleshooting (reload / surgery / animation / wheel details).");
 
+        HandsDiagLog = Config.Bind(
+            "4. 调试 | Debug",
+            "手部/库存事件诊断 (Hands & Inventory Event Diagnostics)",
+            true,
+            "记录「装备请求被拒 / 手部流程被中止 / 活动事件残留」三类事件，前缀 [HandsDiag]。\n" +
+            "只在异常状态落笔（一次换弹最多两三条），用于定位「枪拿不出来、装备动画放完枪消失」。\n" +
+            "平时开着没有明显开销，排查结束后可以关掉。\n" +
+            "\n" +
+            "Logs the three failure paths behind \"the weapon never reaches the hands\" (rejected equip, " +
+            "aborted hands process, leaked active inventory events). Prefix [HandsDiag]; only writes on " +
+            "abnormal state, a couple of lines per reload. Safe to leave on.");
+
         TryEnable("SoftcoreReload", () => new SoftcoreReloadPatch().Enable());
         TryEnable("MedAnimSpeed", () => new MedAnimSpeedPatch().Enable());
         TryEnable("MedAnimatorSpeed", () => new MedAnimatorSpeedPatch().Enable());
@@ -260,6 +275,9 @@ public class Plugin : BaseUnityPlugin
         TryEnable("FovSlider", () => new FovSliderPatch().Enable());
         TryEnable("FikaHostReloadMirror", () => new FikaHostReloadMirrorPatch().Enable());
         TryEnable("StateProbe", () => new StateProbePatch().Enable());
+        TryEnable("HandsDiagProcessActivity", () => new HandsDiagProcessActivityPatch().Enable());
+        TryEnable("HandsDiagSetInHands", () => new HandsDiagSetInHandsPatch().Enable());
+        TryEnable("HandsDiagEmptyHands", () => new HandsDiagEmptyHandsPatch().Enable());
         TryEnable("AmmoWheelCommandBlock", () => new AmmoWheelCommandBlockPatch().Enable());
         TryEnable("AmmoWheelAxesBlock", () => new AmmoWheelAxesBlockPatch().Enable());
         TryEnable("AmmoWheelCaptureTree", () => new AmmoWheelCaptureTreePatch().Enable());

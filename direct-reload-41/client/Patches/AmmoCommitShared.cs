@@ -37,6 +37,35 @@ internal static class AmmoCommit
         public bool Failed => Error != null;
     }
 
+    /// <summary>
+    /// Begin / Succeed 必须成对：只要 Begin 把事件登记进 InventoryController.ActiveEvents，
+    /// 之后无论发生什么都必须再发一次 Succeed。漏发会让事件永久残留，届时玩家对该物品
+    /// （及其子物品）的所有装备操作都会被 PlayerIsBusyError 拒绝——游戏内表现就是
+    /// 「装备动画放完、枪没到手、换其他枪也不灵」，而且同一局内越用越糟，只有重启客户端能清。
+    /// 两端各自兜底，任何异常只记日志，绝不向外抛。
+    /// </summary>
+    internal static void RaiseBeginSucceed(InventoryController controller, IItemOperationResult operation)
+    {
+        try
+        {
+            operation.RaiseEvents(controller, CommandStatus.Begin);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning($"[DirectReload] event Begin raise failed: {ex.Message}");
+        }
+
+        try
+        {
+            operation.RaiseEvents(controller, CommandStatus.Succeed);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning(
+                $"[DirectReload] event Succeed raise failed (active event may remain): {ex.Message}");
+        }
+    }
+
     /// <summary>可触及的兼容弹药堆（原生同源 FastAccessSlots + 腰带所在的手环槽），按物品 ID 排序保证跨端确定性。
     /// 用 GetAcceptableItemsNonAlloc 显式传槽位——不要用 GetReachableItemsOfTypeNonAlloc：
     /// 后者只认原版 FastAccessSlots = 口袋+弹挂，腰带（ArmBand 槽）搜不到，
@@ -189,8 +218,7 @@ internal static class AmmoCommit
                         $"LoadStack step {step} failed: {loadError ?? "unknown error"}");
                 }
 
-                loadOp.RaiseEvents(controller, CommandStatus.Begin);
-                loadOp.RaiseEvents(controller, CommandStatus.Succeed);
+                RaiseBeginSucceed(controller, loadOp);
 
                 if (moved <= 0 || magazine.Count - beforeStep != moved)
                 {
@@ -349,8 +377,7 @@ internal static class AmmoCommit
             {
                 foreach (var op in moved)
                 {
-                    op.RaiseEvents(controller, CommandStatus.Begin);
-                    op.RaiseEvents(controller, CommandStatus.Succeed);
+                    RaiseBeginSucceed(controller, op);
                 }
 
                 magazine.RaiseRefreshEvent();
@@ -488,8 +515,7 @@ internal static class AmmoCommit
                 return;
             }
 
-            split.Value.RaiseEvents(controller, CommandStatus.Begin);
-            split.Value.RaiseEvents(controller, CommandStatus.Succeed);
+            RaiseBeginSucceed(controller, split.Value);
 
             SoftcoreReloadPatch.Dbg(
                 $"chambered after reload: mag={magazine.Count}/{magazine.MaxCount}, chamber={weapon.ChamberAmmoCount}");

@@ -411,8 +411,7 @@ internal class SoftcoreReloadPatch : ModulePatch
                 return;
             }
 
-            load.Value.RaiseEvents(controller, CommandStatus.Begin);
-            load.Value.RaiseEvents(controller, CommandStatus.Succeed);
+            AmmoCommit.RaiseBeginSucceed(controller, load.Value);
             Dbg($"preloaded 1 round for chamber animation (template={pile.TemplateId})");
         }
         catch (Exception ex)
