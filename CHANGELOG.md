@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.0
+- **SPT 5.0 support (BepInEx 6 + IL2CPP + SPTushonka):** full client + server port for SPT 5.0.x in `direct-reload-50/` (`net10.0`). The SPT 4.1.x line (`direct-reload-41/`) is now frozen at v1.4.1.
+- **Client runtime port (`BasePlugin` + IL2CPP):**
+  - Migrated entry point from `BaseUnityPlugin` (`Awake`) to BepInEx 6 `BasePlugin` (`Load`) + registered `Plugin` MonoBehaviour host.
+  - Rebuilt the ammo selection wheel UI in Tarkov's native tactical style using pure UGUI (`Image` + `TextMeshProUGUI` + `CanvasScaler` + `CanvasGroup` 90ms ease-out) and anti-aliased SDF sector/arc/hub sprites (replacing `Graphic.OnPopulateMesh`, which native `CanvasRenderer` does not invoke under IL2CPP), with native `Bender` font + automatic CJK fallback, dynamic 1–7 sector alignment, tactical reticle cursor, and click-commit release lock.
+  - Migrated all 20 patches to `SPTushonka.Reflection.Patching.ModulePatch` (`com.sptushonka.core` dependency).
+  - Converted all game-object casts and identity checks to IL2CPP pointer-safe `TryCast<T>()` / `Pointer` comparison, and bridged IL2CPP `Task<IResult>` in instant magazine load/unload via `SPTushonka.Reflection.Il2Cpp.Il2CppTaskExtensions` with main-thread resumption.
+  - Replaced managed `IDatabaseIdGenerator` wrappers with native IL2CPP `SplitOperationDescriptor.SplitIdGenerator` + `SplitResult.ResultItem.Id` tracking for lockstep Fika ID alignment without interface injection.
+  - Updated FOV unlock for SPT 5.0's refactored settings UI (`GameSettingsGroup.__c.__ctor_b__41_0` + `SettingFloatSlider.BindTo`).
+  - **Fixed — Fika combat stutter (`FikaHostReloadMirrorPatch`):** eliminated per-call `AccessTools.TypeByName` AppDomain reflection scans in `ObservedFirearmController.ReloadMag` Postfix (which caused ~190ms combat spikes on Fika clients connected to headless hosts); replaced with a one-time compiled `Func<bool>` delegate cache for `FikaBackendUtils.IsServer` and moved the `EnableDirectLoad` + `IsServerHost()` guard to the very top of `Postfix` before any IL2CPP interop calls. Also cached Fika 3.0.0 `FikaGlobals.NetworkManager`, `DeliveryMethod.ReliableOrdered`, closed `SendData<T>`, and packet property accessors once on init.
+- **Server mod port:** updated `DirectReloadMetadata` (`SptVersion = ~5.0.0`), `EffectsDamageProperties` required initializers, and local SPT 5.0 `SPT_Runtime` references; added `"includeFood": true` explicitly to `config.json`.
+
 ## 1.4.1
 - **Fixed — food and drink were not actually faster:** the server only scaled `medUseTime`, but food and drink store their use time in a separate `foodUseTime` field, so eating stayed at vanilla speed while the (now accelerated) animation finished early. Food and drink are now scaled with the same multiplier and floor — everything you eat or drink is as fast as the animation you see. New server config switch `medUseTime.includeFood` (default `true`).
 

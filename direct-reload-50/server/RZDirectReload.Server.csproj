@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <RootNamespace>RZDirectReload.Server</RootNamespace>
+    <AssemblyName>RZDirectReload.Server</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>2.0.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+    <Configurations>Debug;Release</Configurations>
+    <DebugType>portable</DebugType>
+    <!-- Output directly into the mod folder for easy packaging/deployment -->
+    <OutputPath>bin\$(Configuration)\$(AssemblyName)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <SptDir Condition="'$(SptDir)'==''">E:\Games\SPT_EFT_5.0</SptDir>
+    <SptServerDir Condition="'$(SptServerDir)'==''">$(SptDir)\SPT_Runtime</SptServerDir>
+  </PropertyGroup>
+
+  <!-- SPT 5.0 server references (from the local SPT 5.0 installation; never bundled). -->
+  <ItemGroup>
+    <Reference Include="$(SptServerDir)\SPTarkov.Common.dll"><Private>false</Private></Reference>
+    <Reference Include="$(SptServerDir)\SPTarkov.DI.dll"><Private>false</Private></Reference>
+    <Reference Include="$(SptServerDir)\SPTarkov.Server.Core.dll"><Private>false</Private></Reference>
+    <Reference Include="$(SptServerDir)\SemanticVersioning.dll"><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="config.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

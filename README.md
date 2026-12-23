@@ -10,10 +10,11 @@ Tired of magazine Tetris mid-fight? **Direct Reload** lets you feed the magazine
 
 | SPT version | Mod version | Client artifact | Server artifact |
 |---|---|---|---|
-| **SPT 4.1.x** (EFT 0.16.9.5) | **v1.4.1** | `direct-reload-41/client` | `direct-reload-41/server` |
+| **SPT 5.0.x** (IL2CPP / BepInEx 6) | **v2.0.0** | `direct-reload-50/client` | `direct-reload-50/server` |
+| **SPT 4.1.x** (EFT 0.16.9.5) | v1.4.1 (frozen) | `direct-reload-41/client` | `direct-reload-41/server` |
 | **SPT 4.0.x** (EFT 0.16.9.40087) | v1.2.0 (frozen) | `direct-reload/client` | `direct-reload/server` |
 
-The **4.1 line is actively maintained**; the **4.0 line is frozen at v1.2.0** and no longer receives updates.
+The **5.0 line is actively maintained**; the **4.1 line is frozen at v1.4.1** and the **4.0 line is frozen at v1.2.0**.
 
 ## Features
 
@@ -45,16 +46,17 @@ Fully multiplayer-safe. In Fika sessions the **host mirrors the reload fill/cham
 ---
 
 ## Requirements
-- **SPT 4.1.x** (EFT 0.16.9.5) → use v1.4.1 artifacts
-- **SPT 4.0.x** (EFT 0.16.9.40087) → frozen at v1.2.0 (no longer maintained)
+- **SPT 5.0.x** (IL2CPP / BepInEx 6) → use v2.0.0 artifacts (`direct-reload-50/`)
+- **SPT 4.1.x** (EFT 0.16.9.5) → frozen at v1.4.1 (`direct-reload-41/`)
+- **SPT 4.0.x** (EFT 0.16.9.40087) → frozen at v1.2.0 (`direct-reload/`)
 - BepInEx (bundled with SPT)
 
 ## Installation
 Extract the release archive into your **SPT root** (it merges the directory layout):
 
-**SPT 4.1.x:**
+**SPT 5.0.x / 4.1.x:**
 - Client plugin: `BepInEx/plugins/RZDirectReload/RZDirectReload.dll`
-- Server mod: `SPT_Runtime/user/mods/RZDirectReload/` (dll + config.json)
+- Server mod: `SPT_Runtime/user/mods/RZDirectReload/` (`RZDirectReload.Server.dll` + `config.json`)
 
 **SPT 4.0.x:**
 - Client plugin: `BepInEx/plugins/RZDirectReload/RZDirectReload.dll`
@@ -101,7 +103,18 @@ Extract the release archive into your **SPT root** (it merges the directory layo
 
 Requirements: **.NET SDK** and an **SPT installation matching your target line** to copy reference assemblies from (game/SPT binaries are not redistributed in this repository).
 
-### SPT 4.1.x — `direct-reload-41/` *(actively maintained)*
+### SPT 5.0.x — `direct-reload-50/` *(actively maintained)*
+
+Requirements: **.NET 10 SDK** and a local **SPT 5.0 installation** (pass `-p:SptDir=<path>` if not at `E:\Games\SPT_EFT_5.0`). Both client and server reference the game's `BepInEx/core`, `BepInEx/interop`, `BepInEx/plugins/sptushonka`, and `SPT_Runtime` assemblies directly (no manual DLL copying required).
+
+```bash
+./build.sh
+# or individually:
+dotnet build direct-reload-50/client -c Release -p:SptDir=/path/to/SPT_5.0
+dotnet build direct-reload-50/server -c Release -p:SptDir=/path/to/SPT_5.0
+```
+
+### SPT 4.1.x — `direct-reload-41/` *(frozen at v1.4.1)*
 
 1. Copy reference DLLs:
    - **Client** → `direct-reload-41/client/libs/`:
@@ -124,15 +137,18 @@ Requirements: **.NET SDK** and an **SPT installation matching your target line**
 2. Build: `dotnet build -c Release` inside each project.
 
 Outputs:
+- 5.0 client: `direct-reload-50/client/bin/Release/net10.0/RZDirectReload.dll`
+- 5.0 server: `direct-reload-50/server/bin/Release/RZDirectReload.Server/RZDirectReload.Server.dll`
 - 4.1 client: `direct-reload-41/client/bin/Release/netstandard2.1/RZDirectReload.dll`
 - 4.1 server: `direct-reload-41/server/bin/Release/RZDirectReload.Server/RZDirectReload.Server.dll`
 - 4.0 client: `direct-reload/client/bin/Release/netstandard2.1/RZDirectReload.dll`
 - 4.0 server: `direct-reload/server/bin/Release/net9.0/RZDirectReload.Server.dll`
 
 ## Project layout
-- `direct-reload-41/` — SPT 4.1 line (client + server) — **actively maintained**
+- `direct-reload-50/` — SPT 5.0 line (client + server, IL2CPP / BepInEx 6) — **actively maintained**
+- `direct-reload-41/` — SPT 4.1 line (client + server) — **frozen at v1.4.1**
 - `direct-reload/` — SPT 4.0 line (client + server) — **frozen at v1.2.0**
-- `build.sh` — builds the 4.1 line
+- `build.sh` — builds the 5.0 line
 
 ## Credits & Acknowledgements
 
