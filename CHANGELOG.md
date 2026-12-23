@@ -3,7 +3,7 @@
 ## 2.0.0
 - **SPT 5.0 support (BepInEx 6 + IL2CPP + SPTushonka):** full client + server port for SPT 5.0.x in `direct-reload-50/` (`net10.0`). The SPT 4.1.x line (`direct-reload-41/`) is now frozen at v1.4.1.
 - **Client runtime port (`BasePlugin` + IL2CPP):**
-  - Migrated entry point from `BaseUnityPlugin` (`Awake`) to BepInEx 6 `BasePlugin` (`Load`) + registered `Plugin` MonoBehaviour host.
+  - Migrated entry point from `BaseUnityPlugin` (`Awake`) to BepInEx 6 `BasePlugin` (`Load`) + registered `Plugin` MonoBehaviour host., and unified client plugin GUID to `com.rz99.directreload` (matching the server `ModGuid` and Forge registration).
   - Rebuilt the ammo selection wheel UI in Tarkov's native tactical style using pure UGUI (`Image` + `TextMeshProUGUI` + `CanvasScaler` + `CanvasGroup` 90ms ease-out) and anti-aliased SDF sector/arc/hub sprites (replacing `Graphic.OnPopulateMesh`, which native `CanvasRenderer` does not invoke under IL2CPP), with native `Bender` font + automatic CJK fallback, dynamic 1–7 sector alignment, tactical reticle cursor, and click-commit release lock.
   - Migrated all 20 patches to `SPTushonka.Reflection.Patching.ModulePatch` (`com.sptushonka.core` dependency).
   - Converted all game-object casts and identity checks to IL2CPP pointer-safe `TryCast<T>()` / `Pointer` comparison, and bridged IL2CPP `Task<IResult>` in instant magazine load/unload via `SPTushonka.Reflection.Il2Cpp.Il2CppTaskExtensions` with main-thread resumption.
