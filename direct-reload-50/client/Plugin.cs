@@ -48,7 +48,7 @@ public sealed class Plugin : MonoBehaviour
 {
     public const string PluginGuid = "com.rz99.directreload";
     public const string PluginName = "Direct Reload & Painless Meds";
-    public const string PluginVersion = "2.0.0";
+    public const string PluginVersion = "2.0.1";
 
     internal static Plugin Instance = null!;
 

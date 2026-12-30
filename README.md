@@ -10,7 +10,7 @@ Tired of magazine Tetris mid-fight? **Direct Reload** lets you feed the magazine
 
 | SPT version | Mod version | Client artifact | Server artifact |
 |---|---|---|---|
-| **SPT 5.0.x** (IL2CPP / BepInEx 6) | **v2.0.0** | `direct-reload-50/client` | `direct-reload-50/server` |
+| **SPT 5.0.x** (IL2CPP / BepInEx 6) | **v2.0.1** | `direct-reload-50/client` | `direct-reload-50/server` |
 | **SPT 4.1.x** (EFT 0.16.9.5) | v1.4.1 (frozen) | `direct-reload-41/client` | `direct-reload-41/server` |
 | **SPT 4.0.x** (EFT 0.16.9.40087) | v1.2.0 (frozen) | `direct-reload/client` | `direct-reload/server` |
 
@@ -46,7 +46,7 @@ Fully multiplayer-safe. In Fika sessions the **host mirrors the reload fill/cham
 ---
 
 ## Requirements
-- **SPT 5.0.x** (IL2CPP / BepInEx 6) → use v2.0.0 artifacts (`direct-reload-50/`)
+- **SPT 5.0.x** (IL2CPP / BepInEx 6) → use v2.0.1 artifacts (`direct-reload-50/`)
 - **SPT 4.1.x** (EFT 0.16.9.5) → frozen at v1.4.1 (`direct-reload-41/`)
 - **SPT 4.0.x** (EFT 0.16.9.40087) → frozen at v1.2.0 (`direct-reload/`)
 - BepInEx (bundled with SPT)

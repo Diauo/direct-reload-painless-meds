@@ -7,7 +7,7 @@
     <AssemblyName>RZDirectReload.Server</AssemblyName>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>2.0.0</Version>
+    <Version>2.0.1</Version>
     <LangVersion>latest</LangVersion>
     <Deterministic>true</Deterministic>
     <Configurations>Debug;Release</Configurations>

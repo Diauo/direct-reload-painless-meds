@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1
+- **Fixed — using medical items in the stash (hideout) could crash the game (0xC0000005).** Batch surgery was hooked to the generic `BaseHealthController<T>.TryGetBodyPartToApply`; under IL2CPP its shared generic body forwards the stash's `OfflineHealthController` into `ActiveHealthController.Effect` metadata. Batch surgery now attaches to the non-generic `Player.MedsController.Spawn(float, Action)` instead, only arms for the local player, and only during a raid — using meds in the stash never enters the batch path. Teardown hooks are now `MedsInHandsOperation.Finish` + `MedsController.Destroy` (local player only).
+- **SPT 5.0.1:** rebuilt and verified on SPT 5.0.1.
+
 ## 2.0.0
 - **SPT 5.0 support (BepInEx 6 + IL2CPP + SPTushonka):** full client + server port for SPT 5.0.x in `direct-reload-50/` (`net10.0`). The SPT 4.1.x line (`direct-reload-41/`) is now frozen at v1.4.1.
 - **Client runtime port (`BasePlugin` + IL2CPP):**
