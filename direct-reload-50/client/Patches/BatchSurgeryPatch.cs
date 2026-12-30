@@ -9,9 +9,12 @@ using SPTushonka.Reflection.Patching;
 namespace RZDirectReload.Client.Patches;
 
 /// <summary>
-/// 批量手术 — SPT 5.0 IL2CPP 版（强类型）。
-/// 目标：EFT.HealthSystem.BaseHealthController&lt;ActiveHealthController.Effect&gt;.TryGetBodyPartToApply(Item, EBodyPart, bool, out Nullable&lt;EBodyPart&gt;)
-/// 机制：在"手术目标确定"后挂 BodyPartRestoredEvent 恢复链；首个肢体恢复完成 → 一次性同步恢复所有黑肢
+/// 批量手术 — SPT 5.0 IL2CPP 版（强类型，纯战局非泛型挂载）。
+/// 目标：EFT.Player.MedsController.Spawn(float, Il2CppSystem.Action)
+///   （不碰泛型基类 BaseHealthController&lt;T&gt;.TryGetBodyPartToApply，避免 IL2CPP 泛型共享体
+///     把仓库 OfflineHealthController 转发到 ActiveHealthController.Effect 元数据导致 0xC0000005 崩溃）。
+/// 机制：本地玩家在战局中拉出手术包（且存在黑肢、耐久 &gt; 1）时挂 BodyPartRestoredEvent 恢复链；
+/// 首个肢体恢复完成 → 一次性同步恢复所有剩余黑肢
 /// （每个消耗 1 点耐久，先恢复再回读 IsBodyPartDestroyed，确认治好才扣）。
 ///
 /// 耐久校验/退款思路参考：Kirisame dish (kirisamepositive) — RZMedTiming (MIT)
@@ -41,53 +44,47 @@ internal class BatchSurgeryPatch : ModulePatch
 
     protected override MethodBase GetTargetMethod()
     {
-        var paramTypes = new[]
-        {
-            typeof(Item),
-            typeof(EBodyPart),
-            typeof(bool),
-            typeof(Il2CppSystem.Nullable<EBodyPart>).MakeByRefType(),
-        };
-        var baseType = typeof(BaseHealthController<ActiveHealthController.Effect>);
-
-        return AccessTools.Method(baseType, "TryGetBodyPartToApply", paramTypes)
-               ?? AccessTools.Method(typeof(PlayerHealthController), "TryGetBodyPartToApply", paramTypes)
+        return AccessTools.Method(
+                   typeof(Player.MedsController),
+                   nameof(Player.MedsController.Spawn),
+                   new[] { typeof(float), typeof(Il2CppSystem.Action) })
                ?? throw new InvalidOperationException(
-                   "[DirectReload] TryGetBodyPartToApply not found — game version mismatch?");
+                   "[DirectReload] Player.MedsController.Spawn(float, Il2CppSystem.Action) not found — game version mismatch?");
     }
 
     [PatchPostfix]
-    private static void Postfix(
-        BaseHealthController<ActiveHealthController.Effect> __instance,
-        Item item,
-        EBodyPart bodyPart,
-        bool fastSearch,
-        ref Il2CppSystem.Nullable<EBodyPart> damagedBodyPart,
-        ref bool __result)
+    private static void Postfix(Player.MedsController __instance)
     {
         if (!Plugin.EnableBatchSurgery.Value)
         {
             return;
         }
 
-        if (fastSearch)
+        var player = __instance._player;
+        if (player == null || !player.IsYourPlayer)
         {
-            return; // UI 模拟搜索（dry run）——跳过
+            return; // 仅处理本地玩家，防止 AI bot / 远端玩家覆盖状态
         }
 
-        var playerHealth = Il2CppCompat.TryCast<PlayerHealthController>(__instance);
+        var playerHealth = Il2CppCompat.TryCast<PlayerHealthController>(player.ActiveHealthController);
         if (playerHealth == null)
         {
             return;
         }
 
-        var medical = Il2CppCompat.TryCast<Meds>(item);
+        var medical = Il2CppCompat.TryCast<Meds>(__instance.Item);
         if (medical == null || medical.MedKitComponent == null)
         {
             return;
         }
 
         if (!IsSurgicalKit(medical.StringTemplateId))
+        {
+            return;
+        }
+
+        // Surv12 也可以治骨折：若当前没有任何黑肢，不进入批量手术状态
+        if (!HasAnyDestroyedBodyPart(playerHealth))
         {
             return;
         }
@@ -216,7 +213,7 @@ internal class BatchSurgeryPatch : ModulePatch
     }
 
     /// <summary>
-    /// 操作收尾（正常完成 / 取消 / 移除）：若本次 arm 过、却一个肢体都没治好而耐久已经掉了
+    /// 操作收尾（正常完成 / 控制器销毁）：若本次 arm 过、却一个肢体都没治好而耐久已经掉了
     /// （= 被移动或取消打断），按配置退还游戏扣掉的那 1 点。默认关闭 = 原版行为。
     /// </summary>
     internal static void OnOperationTeardown(string reason)
@@ -235,7 +232,8 @@ internal class BatchSurgeryPatch : ModulePatch
             }
 
             var now = medKit.HpResource;
-            var healed = _triggered && _restoredInOp > 0;
+            // _triggered 为 true 表示游戏至少已完成首个黑肢恢复（即使只有 1 个黑肢时 _restoredInOp 为 0）
+            var healed = _triggered;
             var charged = now < _armedResource;
             var refunded = false;
 
@@ -249,7 +247,7 @@ internal class BatchSurgeryPatch : ModulePatch
             if (Plugin.DebugLog.Value)
             {
                 Plugin.Log.LogInfo(
-                    $"[DirectReload] Batch surgery teardown: reason={reason}, armed={_armedResource}, restored={_restoredInOp}, " +
+                    $"[DirectReload] Batch surgery teardown: reason={reason}, armed={_armedResource}, extraRestored={_restoredInOp}, " +
                     $"resourceNow={now}, healed={healed}, charged={charged}, refunded={refunded}");
             }
 
@@ -267,22 +265,44 @@ internal class BatchSurgeryPatch : ModulePatch
         }
         finally
         {
-            if (_controller != null)
-            {
-                try
-                {
-                    _controller.remove_BodyPartRestoredEvent(RestoredDelegate);
-                }
-                catch
-                {
-                    // ignore
-                }
-            }
-
-            _armedResource = -1;
-            _restoredInOp = 0;
-            _triggered = false;
+            ResetState();
         }
+    }
+
+    /// <summary>清理挂钩与缓存引用（收尾 / 战局切换时调用）。</summary>
+    internal static void ResetState()
+    {
+        if (_controller != null)
+        {
+            try
+            {
+                _controller.remove_BodyPartRestoredEvent(RestoredDelegate);
+            }
+            catch
+            {
+                // ignore
+            }
+        }
+
+        _controller = null;
+        _kit = null;
+        _armedResource = -1f;
+        _restoredInOp = 0;
+        _triggered = false;
+    }
+
+    private static bool HasAnyDestroyedBodyPart(PlayerHealthController controller)
+    {
+        var realParts = HealthHelper.RealBodyParts;
+        for (int i = 0; i < realParts.Count; i++)
+        {
+            if (controller.IsBodyPartDestroyed(realParts[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>耐久变动后让库存 UI 立即刷新。</summary>
@@ -339,46 +359,49 @@ internal class BatchSurgeryPatch : ModulePatch
 }
 
 /// <summary>
-/// 手术操作的收尾钩子定位：Finish（正常完成）、Reset（操作复用）、Remove（被移除）。
+/// 手术操作的收尾钩子：Finish（操作正常/取消结束）与 MedsController.Destroy（控制器销毁兜底）。
+/// 两者均非泛型、无共享函数体、未被内联，且仅响应本地玩家。
 /// </summary>
-internal static class SurgicalTeardown
+internal class SurgicalOperationFinishPatch : ModulePatch
 {
-    internal static MethodBase Target(string methodName)
+    protected override MethodBase GetTargetMethod()
     {
-        var operationType = typeof(Player.MedsController).GetNestedType(
-            "MedsInHandsOperation", BindingFlags.Public | BindingFlags.NonPublic);
+        return AccessTools.Method(typeof(Player.MedsController.MedsInHandsOperation), nameof(Player.MedsController.MedsInHandsOperation.Finish))
+               ?? throw new InvalidOperationException(
+                   "[DirectReload] MedsInHandsOperation.Finish not found — game version mismatch?");
+    }
 
-        if (operationType == null)
+    [PatchPrefix]
+    private static void Prefix(Player.MedsController.MedsInHandsOperation __instance)
+    {
+        var player = __instance?._controller?._player;
+        if (player == null || !player.IsYourPlayer)
         {
-            throw new InvalidOperationException("[DirectReload] MedsInHandsOperation not found — game version mismatch?");
+            return;
         }
 
-        return AccessTools.Method(operationType, methodName)
-               ?? throw new InvalidOperationException(
-                   $"[DirectReload] MedsInHandsOperation.{methodName} not found — game version mismatch?");
+        BatchSurgeryPatch.OnOperationTeardown("finish");
     }
 }
 
-internal class SurgicalOperationFinishPatch : ModulePatch
+internal class SurgicalControllerDestroyPatch : ModulePatch
 {
-    protected override MethodBase GetTargetMethod() => SurgicalTeardown.Target("Finish");
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(Player.MedsController), nameof(Player.MedsController.Destroy))
+               ?? throw new InvalidOperationException(
+                   "[DirectReload] Player.MedsController.Destroy not found — game version mismatch?");
+    }
 
     [PatchPrefix]
-    private static void Prefix() => BatchSurgeryPatch.OnOperationTeardown("finish");
-}
+    private static void Prefix(Player.MedsController __instance)
+    {
+        var player = __instance?._player;
+        if (player == null || !player.IsYourPlayer)
+        {
+            return;
+        }
 
-internal class SurgicalOperationResetPatch : ModulePatch
-{
-    protected override MethodBase GetTargetMethod() => SurgicalTeardown.Target("Reset");
-
-    [PatchPrefix]
-    private static void Prefix() => BatchSurgeryPatch.OnOperationTeardown("reset");
-}
-
-internal class SurgicalOperationRemovePatch : ModulePatch
-{
-    protected override MethodBase GetTargetMethod() => SurgicalTeardown.Target("Remove");
-
-    [PatchPrefix]
-    private static void Prefix() => BatchSurgeryPatch.OnOperationTeardown("remove");
+        BatchSurgeryPatch.OnOperationTeardown("destroy");
+    }
 }

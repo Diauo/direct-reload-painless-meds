@@ -290,8 +290,7 @@ public sealed class Plugin : MonoBehaviour
         TryEnable("SurgicalTeardown", () =>
         {
             new SurgicalOperationFinishPatch().Enable();
-            new SurgicalOperationResetPatch().Enable();
-            new SurgicalOperationRemovePatch().Enable();
+            new SurgicalControllerDestroyPatch().Enable();
         });
         TryEnable("InstantMagLoad", () => new InstantMagLoadPatch().Enable());
         TryEnable("InstantMagUnload", () => new InstantMagUnloadPatch().Enable());
@@ -331,6 +330,7 @@ public sealed class Plugin : MonoBehaviour
             if (!Il2CppCompat.Same(world, _lastWorld))
             {
                 _lastWorld = world;
+                BatchSurgeryPatch.ResetState();
                 AmmoSelectionState.ResetAll();
                 AmmoWheelController.ForceClose();
                 _wheelOverlay?.Dispose();
